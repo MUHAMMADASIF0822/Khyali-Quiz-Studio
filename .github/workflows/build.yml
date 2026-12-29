@@ -1,4 +1,4 @@
-name: Khyali Quiz Studio Build
+name: Khyali Quiz Studio Android APK
 
 on:
   push:
@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  build-android:
     runs-on: ubuntu-latest
 
     steps:
@@ -21,6 +21,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
 
       - name: Extract Project ZIP
         run: |
@@ -36,7 +42,7 @@ jobs:
           fi
           echo "PROJECT_DIR=$(dirname "$FILE")" >> "$GITHUB_ENV"
 
-      - name: Install Dependencies
+      - name: Install Web Dependencies
         run: |
           cd "$PROJECT_DIR"
           if [ -f package-lock.json ]; then
@@ -45,16 +51,35 @@ jobs:
             npm install --legacy-peer-deps
           fi
 
-      - name: Build Application
+      - name: Build Web Application
         run: |
           cd "$PROJECT_DIR"
           npm run build
 
-      - name: Upload Build Files
+      - name: Add Capacitor Android Wrapper
+        run: |
+          cd "$PROJECT_DIR"
+          npm install --no-save --legacy-peer-deps @capacitor/core @capacitor/cli @capacitor/android
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.khyali.quizstudio",
+            "appName": "Khyali Quiz Studio",
+            "webDir": "dist",
+            "bundledWebRuntime": false
+          }
+          EOF
+          npx cap add android
+          npx cap sync android
+
+      - name: Build Android APK
+        run: |
+          cd "$PROJECT_DIR/android"
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
-          name: Khyali-Quiz-Studio-Build
-          path: |
-            ${{ env.PROJECT_DIR }}/dist
-            ${{ env.PROJECT_DIR }}/build
+          name: Khyali-Quiz-Studio-Android-APK
+          path: ${{ env.PROJECT_DIR }}/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
