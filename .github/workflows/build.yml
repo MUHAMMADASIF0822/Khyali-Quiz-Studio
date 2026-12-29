@@ -1,0 +1,60 @@
+name: Khyali Quiz Studio Build
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Extract Project ZIP
+        run: |
+          mkdir -p source
+          unzip -q khyali-quiz-studio.zip -d source
+
+      - name: Locate Project
+        run: |
+          FILE=$(find source -name package.json -print -quit)
+          if [ -z "$FILE" ]; then
+            echo "ERROR: package.json not found"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(dirname "$FILE")" >> "$GITHUB_ENV"
+
+      - name: Install Dependencies
+        run: |
+          cd "$PROJECT_DIR"
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Build Application
+        run: |
+          cd "$PROJECT_DIR"
+          npm run build
+
+      - name: Upload Build Files
+        uses: actions/upload-artifact@v4
+        with:
+          name: Khyali-Quiz-Studio-Build
+          path: |
+            ${{ env.PROJECT_DIR }}/dist
+            ${{ env.PROJECT_DIR }}/build
+          if-no-files-found: error
