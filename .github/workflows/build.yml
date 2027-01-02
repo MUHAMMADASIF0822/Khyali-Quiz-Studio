@@ -42,7 +42,7 @@ jobs:
           fi
           echo "PROJECT_DIR=$(dirname "$FILE")" >> "$GITHUB_ENV"
 
-      - name: Install Web Dependencies
+      - name: Install Web and Native Dependencies
         run: |
           cd "$PROJECT_DIR"
           if [ -f package-lock.json ]; then
@@ -50,6 +50,11 @@ jobs:
           else
             npm install --legacy-peer-deps
           fi
+          npm install --no-save --legacy-peer-deps @capacitor/core@^8 @capacitor/cli@^8 @capacitor/android@^8 @capacitor-community/media@^9
+
+      - name: Apply Android Gallery Save Fix
+        run: |
+          cp patches/saveImageToDevice.ts "$PROJECT_DIR/src/lib/saveImageToDevice.ts"
 
       - name: Build Web Application
         run: |
@@ -59,7 +64,6 @@ jobs:
       - name: Add Capacitor Android Wrapper
         run: |
           cd "$PROJECT_DIR"
-          npm install --no-save --legacy-peer-deps @capacitor/core @capacitor/cli @capacitor/android
           cat > capacitor.config.json <<'EOF'
           {
             "appId": "com.khyali.quizstudio",
